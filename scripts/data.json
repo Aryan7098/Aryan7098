@@ -1,0 +1,28 @@
+{
+ "repos": {
+  "OWASP/cve-lite-cli": [
+   1,
+   0
+  ],
+  "kubescape/kubescape": [
+   10,
+   6
+  ],
+  "hiero-ledger/hiero-sdk-js": [
+   1,
+   0
+  ],
+  "aquasecurity/trivy": [
+   1,
+   0
+  ],
+  "google/osv-scanner": [
+   1,
+   1
+  ],
+  "GDSC-Manipal-University-Jaipur/Git-workshop-app": [
+   1,
+   0
+  ]
+ }
+}
