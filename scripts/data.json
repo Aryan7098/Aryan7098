@@ -2,7 +2,7 @@
  "repos": {
   "OWASP/cve-lite-cli": [
    1,
-   0
+   1
   ],
   "kubescape/kubescape": [
    10,
