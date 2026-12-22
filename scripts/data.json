@@ -1,5 +1,9 @@
 {
  "repos": {
+  "tclindner/npm-package-json-lint": [
+   1,
+   0
+  ],
   "OWASP/cve-lite-cli": [
    1,
    1
@@ -10,7 +14,7 @@
   ],
   "hiero-ledger/hiero-sdk-js": [
    1,
-   0
+   1
   ],
   "aquasecurity/trivy": [
    1,
