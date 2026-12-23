@@ -1,5 +1,13 @@
 {
  "repos": {
+  "mercurius-js/mercurius-federation": [
+   1,
+   0
+  ],
+  "CodelyTV/awesome-typescript-examples": [
+   1,
+   0
+  ],
   "tclindner/npm-package-json-lint": [
    1,
    0
