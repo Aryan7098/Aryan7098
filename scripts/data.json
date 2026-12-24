@@ -42,36 +42,42 @@
    "name": "upgrade-night-crew",
    "url": "https://github.com/Aryan7098/upgrade-night-crew",
    "description": "Overnight crew that fixes red Dependabot PRs with Tirion, checks them with CI and SonarQube, and leaves a morning report. Built on Omega.",
+   "demo": "",
    "stack": "JavaScript \u00b7 ai-agents \u00b7 dependabot \u00b7 omega \u00b7 sonarqube"
   },
   {
    "name": "codemem",
    "url": "https://github.com/Aryan7098/codemem",
    "description": "Local-first, evidence-backed shared memory for coding agents using FalkorDB",
+   "demo": "",
    "stack": "Python"
   },
   {
    "name": "Agent-Upi-Risk-Authorizer",
    "url": "https://github.com/Aryan7098/Agent-Upi-Risk-Authorizer",
    "description": "Payment-intent firewall for AI agents: deterministic rules + ML risk + AI intent-check \u2192 ALLOW / STEP-UP / BLOCK, with a tamper-evident audit log. Razorpay test mode.",
+   "demo": "",
    "stack": "Python"
   },
   {
    "name": "Koro",
    "url": "https://github.com/Aryan7098/Koro",
    "description": "",
+   "demo": "",
    "stack": "Python"
   },
   {
    "name": "TerraStreak",
    "url": "https://github.com/Aryan7098/TerraStreak",
    "description": "\ud83c\udf3f A gamified carbon ledger & sustainability tracker featuring a responsive talking Sunflower companion, interactive daily eco-quizzes, local/cloud state synchronization, and smart energy-grid appliance scheduling. Built with vanilla HTML, CSS, and JS.",
+   "demo": "",
    "stack": "JavaScript"
   },
   {
    "name": "Auto-README-Generator",
    "url": "https://github.com/Aryan7098/Auto-README-Generator",
    "description": "Auto-generate professional, beautifully formatted README.md files for your repositories. Imports tech stacks and file trees via the GitHub API, analyzes structure, and uses Gemini AI to write custom installation and usage guides in a premium glassmorphic interface.",
+   "demo": "",
    "stack": "JavaScript"
   }
  ]
