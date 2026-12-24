@@ -19,6 +19,11 @@ def measure(text, cls, size, ls=0):
     gs, cmap, hmtx, upm = _font(cls)
     return sum(hmtx[cmap[ord(ch)]][0] * size / upm if ord(ch) in cmap else size * .5 for ch in text) + ls * (len(text) - 1)
 
+def drawable(text, cls):
+    """Drops characters the font can't draw, such as emoji."""
+    cmap = _font(cls)[1]
+    return " ".join("".join(ch for ch in text if ord(ch) in cmap).split())
+
 def _run(text, cls, size, x, y, ls, anchor):
     gs, cmap, hmtx, upm = _font(cls)
     k = size / upm
