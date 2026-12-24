@@ -1,18 +1,19 @@
 """Builds the profile README as a stack of drawn SVG panels, light and dark.
 
 Edit the content below, then run:  python3 scripts/build.py
-It pulls live pull-request numbers from the GitHub search API (falls back to scripts/data.json),
+It pulls live pull-request numbers and my newest repos from the GitHub search API (falls back to scripts/data.json),
 and writes assets/light/*.svg, assets/dark/*.svg and README.md.
 A GitHub Action (.github/workflows/update.yml) runs it every day.
 """
-import json, math, os, pathlib, random, urllib.request
-from outline import outline, measure
+import json, math, os, pathlib, random, textwrap, urllib.request
+from outline import outline, measure, drawable
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 USER = "Aryan7098"
 SITE = "https://www.aryang.me"
 
 # ── content ────────────────────────────────────────────────────────────
+# Repos not written up here are added automatically (see auto_missions). Their GitHub description is the text.
 MISSIONS = [  # (file, title, one-liner, detail, stack, link label, link)
     ("aura", "AURA", "A payments firewall for AI agents.",
      "Rules, an anomaly model and an LLM judge check every UPI payment first.",
@@ -27,6 +28,9 @@ MISSIONS = [  # (file, title, one-liner, detail, stack, link label, link)
      "Reads a repo through the GitHub API and writes its README with Gemini.",
      "JavaScript · Python · Gemini API", "View source", "https://github.com/Aryan7098/Auto-README-Generator"),
 ]
+WRITTEN = {"agent-upi-risk-authorizer": "aura", "codemem": "codemem", "koro": "koro", "auto-readme-generator": "autoreadme"}  # repo: its file in MISSIONS
+SKIP = {USER.lower(), f"{USER.lower()}.github.io", "portfolio"}  # profile and website repos
+MAX_AUTO = 3  # newest automatic missions shown
 STACK = [
     ("Languages", "Python · TypeScript · C++ · SQL"),
     ("AI / ML", "PyTorch · scikit-learn · Hugging Face · LLM agents"),
@@ -52,25 +56,45 @@ THEMES = {
 }
 
 # ── live data ──────────────────────────────────────────────────────────
-def fetch_oss():
-    """Pull requests Aryan opened in other people's repos, from the GitHub search API."""
+def search(kind, query):
+    req = urllib.request.Request(
+        f"https://api.github.com/search/{kind}?q={query}&per_page=100",
+        headers={"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"} if os.environ.get("GITHUB_TOKEN") else {})})
+    return json.load(urllib.request.urlopen(req, timeout=20))["items"]
+
+def cached(key, fetch):
+    """Live data, or the last saved copy when GitHub is offline or rate-limited."""
     cache = ROOT / "scripts" / "data.json"
+    saved = json.loads(cache.read_text(encoding="utf-8"))
     try:
-        req = urllib.request.Request(
-            f"https://api.github.com/search/issues?q=author:{USER}+is:pr+-user:{USER}&per_page=100",
-            headers={"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"} if os.environ.get("GITHUB_TOKEN") else {})})
-        items = json.load(urllib.request.urlopen(req, timeout=20))["items"]
-        repos = {}
-        for it in items:
-            r = it["repository_url"].split("/repos/")[1]
-            o, m = repos.get(r, (0, 0))
-            repos[r] = (o + 1, m + (1 if it.get("pull_request", {}).get("merged_at") else 0))
-        data = {"repos": repos}
-        cache.write_text(json.dumps(data, indent=1))
-    except Exception as e:  # offline or rate-limited: keep the last numbers
-        print("using cached data:", e)
-        data = json.loads(cache.read_text())
-    return {r: tuple(v) for r, v in data["repos"].items()}
+        saved[key] = fetch()
+        cache.write_text(json.dumps(saved, indent=1), encoding="utf-8")
+    except Exception as e:
+        print(f"using cached {key}:", e)
+    return saved.get(key, {})
+
+def fetch_oss():
+    """Pull requests Aryan opened in other people's repos."""
+    repos = {}
+    for it in search("issues", f"author:{USER}+is:pr+-user:{USER}"):
+        r = it["repository_url"].split("/repos/")[1]
+        o, m = repos.get(r, (0, 0))
+        repos[r] = (o + 1, m + (1 if it.get("pull_request", {}).get("merged_at") else 0))
+    return repos
+
+def fetch_projects():
+    """Aryan's own public repos (no forks), newest first."""
+    mine = [r for r in search("repositories", f"user:{USER}")
+            if not r["fork"] and not r["private"] and r["name"].lower() not in SKIP]
+    return [{"name": r["name"], "url": r["html_url"], "description": r["description"] or "",
+             "stack": " · ".join([r["language"] or "Code", *r["topics"]][:5])}
+            for r in sorted(mine, key=lambda r: r["created_at"], reverse=True)]
+
+def auto_missions(projects):
+    """Repos not in MISSIONS. One shows up once it has a description on GitHub: that text is what gets published."""
+    return [(p["name"].lower(), " ".join(w if w != w.lower() else w.capitalize() for w in p["name"].replace("_", "-").split("-")), "", drawable(p["description"], "t"),
+             p["stack"], "View source", p["url"])
+            for p in projects if p["description"] and p["name"].lower() not in WRITTEN]
 
 # ── drawing helpers ────────────────────────────────────────────────────
 CSS = """
@@ -92,7 +116,7 @@ CSS = """
 """
 
 def esc(s):
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 def svg(w, h, body, c, css=""):
     defs = f"""<filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/>
@@ -211,10 +235,10 @@ def mission(n, title_, line, detail, stack, label, c):
     W, H = 1000, 200
     rnd = random.Random(n)
     pts = " ".join(f"{i*8},{rnd.randint(-14, 14)}" for i in range(31))
-    # detail wraps onto two lines at ~52 characters
-    words, l1 = detail.split(), ""
-    while words and len(l1 + words[0]) < 54: l1 += words.pop(0) + " "
-    l2 = " ".join(words)
+    # detail wraps at ~54 characters: two lines under the one-liner, or three without one
+    top, room = (118, 2) if line else (94, 3)
+    lines = textwrap.wrap(detail, 54, max_lines=room, placeholder="...")
+    detail_svg = "".join(f'<tspan x="226" y="{top + i*20}">{esc(l)}</tspan>' for i, l in enumerate(lines))
     body = f"""<rect x="40" y="10" width="920" height="180" rx="10" fill="{c['plate']}"/>
 <rect x="40" y="10" width="920" height="180" rx="10" fill="url(#htP)" opacity=".06"/>
 {screw(54, 24, c)}{screw(54, 176, c)}{screw(946, 24, c)}{screw(946, 176, c)}
@@ -227,9 +251,9 @@ def mission(n, title_, line, detail, stack, label, c):
 <text y="22" text-anchor="middle" class="d" font-size="36" fill="{c['ink']}">{n:02d}</text></g>
 <rect x="206" y="26" width="510" height="148" rx="6" fill="{c['paper']}"/>
 {shade(f"scr{n}", '<rect x="206" y="26" width="510" height="148" rx="6"/>', "lr", "ht", .12)}
-<text x="226" y="66" class="d" font-size="30" fill="{c['ink']}">{esc(title_)}</text>
+<text x="226" y="66" class="d" font-size="{min(30, fit(title_, 'd', 470)):.4g}" fill="{c['ink']}">{esc(title_)}</text>
 <text x="226" y="92" class="b" font-size="17" fill="{c['orange']}">{esc(line)}</text>
-<text class="t" font-size="16" fill="{c['ink']}"><tspan x="226" y="118">{esc(l1.strip())}</tspan><tspan x="226" y="138">{esc(l2)}</tspan></text>
+<text class="t" font-size="16" fill="{c['ink']}">{detail_svg}</text>
 <text x="226" y="162" class="m" font-size="12" fill="{c['muted']}">{esc(stack)}</text>
 <circle cx="748" cy="48" r="5" fill="{c['orange']}" class="blink" style="animation-delay:{n*.3:.1f}s"/>
 <text x="762" y="53" class="m" font-size="13" fill="{c['on']}" letter-spacing="2">LAUNCHED</text>
@@ -332,33 +356,38 @@ def pic(name, alt, width, link=None):
     return f'<a href="{link}">{img}</a>' if link else img
 
 def main():
-    repos = fetch_oss()
+    repos = cached("repos", fetch_oss)
+    projects = cached("projects", fetch_projects)
+    auto = auto_missions(projects)
+    newest = [WRITTEN.get(p["name"].lower(), p["name"].lower()) for p in projects]
+    missions = sorted(auto[:MAX_AUTO] + MISSIONS, key=lambda m: newest.index(m[0]) if m[0] in newest else len(newest))
     opened = sum(o for o, _ in repos.values()); merged = sum(m for _, m in repos.values())
     upstream = len([r for r, (_, m) in repos.items() if m])
     metrics = [  # (file, label, value, sub, bar fill)
         ("m-merged", "Merged PRs", str(merged), "Upstream in open source", min(1, merged / 20)),
         ("m-opened", "Pull requests", str(opened), "Opened outside my repos", min(1, opened / 30)),
-        ("m-projects", "Projects shipped", "5", "AI agents, ML and tools", .5),
+        ("m-projects", "Projects shipped", str(len(auto) + len(MISSIONS) + 1), "AI agents, ML and tools", .5),  # +1: the sentiment analysis project has no repo
         ("m-orgs", "Orgs merged into", str(upstream), "Including kubescape", min(1, upstream / 5)),
     ]
     for theme, c in THEMES.items():
         out = ROOT / "assets" / theme
         out.mkdir(parents=True, exist_ok=True)
         files = {"hero": hero(c), "docking": docking(repos, c), "payload": payload(c), "footer": footer(c),
-                 "t-missions": title("Missions", f"{len(MISSIONS)} launched", "missions", c),
+                 "t-missions": title("Missions", f"{len(missions)} launched", "missions", c),
                  "t-oss": title("Docking log", "Open source", "oss", c),
                  "t-stack": title("Payload", "Tech stack", "stack", c),
                  "t-comms": title("Comms", "Get in touch", "comms", c)}
         files |= {f: metric(l, v, s, fr, c, i) for i, (f, l, v, s, fr) in enumerate(metrics)}
-        files |= {f"mission-{f}": mission(i + 1, t, l, d, st, lb, c) for i, (f, t, l, d, st, lb, _) in enumerate(MISSIONS)}
+        files |= {f"mission-{f}": mission(i + 1, t, l, d, st, lb, c) for i, (f, t, l, d, st, lb, _) in enumerate(missions)}
         files |= {f"comm-{f}": comm(l, s, c, i) for i, (f, l, s, _) in enumerate(COMMS)}
+        for old in out.glob("mission-*.svg"): old.unlink()  # renamed or deleted repos
         for name, text in files.items():
             (out / f"{name}.svg").write_text(text, encoding="utf-8")
 
     parts = [pic("hero", "Aryan Gopinathan. I build AI agents you can trust with real actions: payments, code, crowds. Open my portfolio.", "100%", SITE)]
     parts += [pic(f, f"{l}: {v}. {s}.", "25%", PRS_URL if f != "m-projects" else SITE) for f, l, v, s, _ in metrics]
     parts.append(pic("t-missions", "Missions", "100%"))
-    parts += [pic(f"mission-{f}", f"{t}: {l} {d} {lb}.", "100%", u) for f, t, l, d, _, lb, u in MISSIONS]
+    parts += [pic(f"mission-{f}", f"{t}: {l} {d} {lb}.", "100%", u) for f, t, l, d, _, lb, u in missions]
     parts.append(pic("t-oss", "Open source", "100%"))
     parts.append(pic("docking", "Open-source pull requests: " + ", ".join(f"{r} {repos.get(r, (0, 0))[1]} of {repos.get(r, (0, 0))[0]} merged" for r in OSS_ORDER) + ".", "100%", PRS_URL))
     parts.append(pic("t-stack", "Tech stack", "100%"))
