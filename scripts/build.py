@@ -5,7 +5,7 @@ It pulls live pull-request numbers and my newest repos from the GitHub search AP
 and writes assets/light/*.svg, assets/dark/*.svg and README.md.
 A GitHub Action (.github/workflows/update.yml) runs it every day.
 """
-import json, math, os, pathlib, random, textwrap, urllib.request
+import json, math, os, pathlib, random, re, textwrap, urllib.error, urllib.request
 from outline import outline, measure, drawable
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -15,9 +15,12 @@ SITE = "https://www.aryang.me"
 # ── content ────────────────────────────────────────────────────────────
 # Repos not written up here are added automatically (see auto_missions). Their GitHub description is the text.
 MISSIONS = [  # (file, title, one-liner, detail, stack, link label, link)
+    ("upgrade-night-crew", "Upgrade Night Crew", "Broken upgrades, fixed overnight.",
+     "AI agents repair failing Dependabot PRs, prove each fix, and leave a report by morning.",
+     "Node.js · Omega · Tirion · SonarQube", "Watch demo", "https://youtu.be/UWnpmSXrvqU"),
     ("aura", "AURA", "A payments firewall for AI agents.",
      "Rules, an anomaly model and an LLM judge check every UPI payment first.",
-     "Python · FastAPI · React · PostgreSQL", "View source", "https://github.com/Aryan7098/Agent-Upi-Risk-Authorizer"),
+     "Python · FastAPI · React · PostgreSQL", "Watch demo", "https://youtu.be/i0GGKH7kg-w"),
     ("codemem", "CodeMem", "Memory for coding agents.",
      "Root causes and decisions survive from one agent session to the next.",
      "Python · FalkorDB · FastMCP", "Watch demo", "https://youtu.be/Bajey850O08"),
@@ -27,8 +30,12 @@ MISSIONS = [  # (file, title, one-liner, detail, stack, link label, link)
     ("autoreadme", "Auto-README", "Docs for every side project.",
      "Reads a repo through the GitHub API and writes its README with Gemini.",
      "JavaScript · Python · Gemini API", "View source", "https://github.com/Aryan7098/Auto-README-Generator"),
+    ("terrastreak", "TerraStreak", "A carbon tracker that grows.",
+     "Your daily footprint becomes a sunflower that blooms under budget and wilts over it.",
+     "JavaScript · HTML · CSS · Chart.js", "View source", "https://github.com/Aryan7098/TerraStreak"),
 ]
-WRITTEN = {"agent-upi-risk-authorizer": "aura", "codemem": "codemem", "koro": "koro", "auto-readme-generator": "autoreadme"}  # repo: its file in MISSIONS
+WRITTEN = {"agent-upi-risk-authorizer": "aura", "codemem": "codemem", "koro": "koro", "auto-readme-generator": "autoreadme",
+           "upgrade-night-crew": "upgrade-night-crew", "terrastreak": "terrastreak"}  # repo: its file in MISSIONS
 SKIP = {USER.lower(), f"{USER.lower()}.github.io", "portfolio"}  # profile and website repos
 MAX_AUTO = 3  # newest automatic missions shown
 STACK = [
@@ -56,11 +63,28 @@ THEMES = {
 }
 
 # ── live data ──────────────────────────────────────────────────────────
-def search(kind, query):
+def github(path, accept="application/vnd.github+json"):
     req = urllib.request.Request(
-        f"https://api.github.com/search/{kind}?q={query}&per_page=100",
-        headers={"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"} if os.environ.get("GITHUB_TOKEN") else {})})
-    return json.load(urllib.request.urlopen(req, timeout=20))["items"]
+        f"https://api.github.com/{path}",
+        headers={"Accept": accept, **({"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"} if os.environ.get("GITHUB_TOKEN") else {})})
+    return urllib.request.urlopen(req, timeout=20).read().decode("utf-8")
+
+def search(kind, query):
+    return json.loads(github(f"search/{kind}?q={query}&per_page=100"))["items"]
+
+YOUTUBE = re.compile(r"https?://(?:www\.)?(?:youtu\.be/|youtube\.com/(?:watch\?v=|embed/|shorts/))[\w-]{11}")
+
+def find_demo(name):
+    """The first YouTube link in a repo's README, on a line that calls it a demo or video."""
+    try:
+        readme = github(f"repos/{USER}/{name}/readme", "application/vnd.github.raw+json")
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return ""  # no README
+        raise
+    for line in readme.splitlines():
+        if (m := YOUTUBE.search(line)) and re.search("demo|video|watch", YOUTUBE.sub("", line), re.I):
+            return m[0]
+    return ""
 
 def cached(key, fetch):
     """Live data, or the last saved copy when GitHub is offline or rate-limited."""
@@ -87,13 +111,14 @@ def fetch_projects():
     mine = [r for r in search("repositories", f"user:{USER}")
             if not r["fork"] and not r["private"] and r["name"].lower() not in SKIP]
     return [{"name": r["name"], "url": r["html_url"], "description": r["description"] or "",
+             "demo": "" if r["name"].lower() in WRITTEN else find_demo(r["name"]),
              "stack": " · ".join([r["language"] or "Code", *r["topics"]][:5])}
             for r in sorted(mine, key=lambda r: r["created_at"], reverse=True)]
 
 def auto_missions(projects):
     """Repos not in MISSIONS. One shows up once it has a description on GitHub: that text is what gets published."""
     return [(p["name"].lower(), " ".join(w if w != w.lower() else w.capitalize() for w in p["name"].replace("_", "-").split("-")), "", drawable(p["description"], "t"),
-             p["stack"], "View source", p["url"])
+             p["stack"], *(("Watch demo", p["demo"]) if p.get("demo") else ("View source", p["url"])))
             for p in projects if p["description"] and p["name"].lower() not in WRITTEN]
 
 # ── drawing helpers ────────────────────────────────────────────────────
