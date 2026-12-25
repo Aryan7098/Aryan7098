@@ -2,7 +2,7 @@
  "repos": {
   "kubescape/kubescape": [
    14,
-   11
+   12
   ],
   "mercurius-js/mercurius-federation": [
    1,
@@ -14,7 +14,7 @@
   ],
   "tclindner/npm-package-json-lint": [
    1,
-   0
+   1
   ],
   "OWASP/cve-lite-cli": [
    1,
