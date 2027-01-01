@@ -1,5 +1,9 @@
 {
  "repos": {
+  "commons-app/apps-android-commons": [
+   1,
+   1
+  ],
   "kubescape/kubescape": [
    14,
    12
