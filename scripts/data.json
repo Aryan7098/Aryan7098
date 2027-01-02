@@ -1,12 +1,12 @@
 {
  "repos": {
   "commons-app/apps-android-commons": [
-   1,
+   2,
    1
   ],
   "kubescape/kubescape": [
    14,
-   12
+   13
   ],
   "mercurius-js/mercurius-federation": [
    1,
